@@ -1,0 +1,1267 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>نظام إدارة المتجر والتحليلات</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --bg-main: #090d16;
+      --bg-card: #111827;
+      --bg-card-2: #182235;
+      --bg-input: #0d1320;
+      --border: #243047;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --primary: #3b82f6;
+      --primary-hover: #2563eb;
+      --success: #10b981;
+      --warning: #f59e0b;
+      --danger: #ef4444;
+      --purple: #8b5cf6;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+    }
+
+    body {
+      background: var(--bg-main);
+      color: var(--text);
+      min-height: 100vh;
+      line-height: 1.5;
+    }
+
+    #lock-screen {
+      position: fixed;
+      inset: 0;
+      background: radial-gradient(circle at top, #172554 0%, #090d16 65%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 9999;
+      padding: 20px;
+    }
+
+    .lock-box {
+      width: 100%;
+      max-width: 400px;
+      background: rgba(17, 24, 39, 0.94);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 32px 26px;
+      box-shadow: 0 25px 60px rgba(0, 0, 0, 0.65);
+      text-align: center;
+    }
+
+    .lock-icon {
+      width: 56px;
+      height: 56px;
+      margin: 0 auto 14px;
+      border-radius: 16px;
+      background: rgba(59, 130, 246, 0.16);
+      border: 1px solid rgba(59, 130, 246, 0.35);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 26px;
+    }
+
+    .lock-box h2 { font-size: 20px; margin-bottom: 6px; }
+    .lock-box p { color: var(--muted); font-size: 13px; margin-bottom: 20px; }
+
+    .lock-error {
+      color: #fca5a5;
+      background: rgba(239, 68, 68, 0.14);
+      border: 1px solid rgba(239, 68, 68, 0.35);
+      padding: 8px 12px;
+      border-radius: 10px;
+      font-size: 13px;
+      margin-bottom: 14px;
+      display: none;
+    }
+
+    #app-shell {
+      display: none;
+      max-width: 1380px;
+      margin: 0 auto;
+      padding: 18px 18px 50px;
+    }
+
+    header.topbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 14px 18px;
+      margin-bottom: 18px;
+    }
+
+    .brand { display: flex; align-items: center; gap: 12px; }
+
+    .brand-badge {
+      background: linear-gradient(135deg, var(--primary), var(--purple));
+      color: #fff;
+      font-weight: 700;
+      padding: 8px 12px;
+      border-radius: 12px;
+      font-size: 14px;
+    }
+
+    .brand-title { font-size: 17px; font-weight: 700; }
+    .brand-sub { font-size: 12px; color: var(--muted); }
+    .top-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 12px;
+      padding: 7px 12px;
+      border-radius: 999px;
+      background: rgba(16, 185, 129, 0.12);
+      color: #6ee7b7;
+      border: 1px solid rgba(16, 185, 129, 0.28);
+    }
+
+    .status-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--success); }
+
+    nav.tabs {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+      margin-bottom: 20px;
+    }
+
+    @media (max-width: 768px) {
+      nav.tabs { grid-template-columns: repeat(2, 1fr); }
+    }
+
+    .tab-btn {
+      background: var(--bg-card);
+      color: var(--muted);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 13px 14px;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+    }
+
+    .tab-btn:hover { border-color: var(--primary); color: var(--text); }
+
+    .tab-btn.active {
+      background: linear-gradient(135deg, rgba(59, 130, 246, 0.22), rgba(139, 92, 246, 0.18));
+      color: #fff;
+      border-color: var(--primary);
+      box-shadow: 0 8px 24px rgba(37, 99, 235, 0.22);
+    }
+
+    .page { display: none; }
+    .page.active { display: block; }
+
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 14px;
+      margin-bottom: 20px;
+    }
+
+    .kpi-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 16px;
+    }
+
+    .kpi-label { font-size: 12px; color: var(--muted); margin-bottom: 8px; }
+    .kpi-value { font-size: 24px; font-weight: 800; }
+    .kpi-sub { font-size: 12px; color: var(--muted); margin-top: 6px; }
+
+    .c-green { color: #34d399; }
+    .c-blue { color: #60a5fa; }
+    .c-red { color: #f87171; }
+    .c-amber { color: #fbbf24; }
+    .c-purple { color: #a78bfa; }
+
+    .charts-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 16px;
+      margin-bottom: 20px;
+    }
+
+    @media (max-width: 960px) {
+      .charts-grid { grid-template-columns: 1fr; }
+    }
+
+    .panel {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 18px;
+      margin-bottom: 18px;
+    }
+
+    .panel-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+
+    .panel-title { font-size: 16px; font-weight: 700; }
+    .chart-wrap { position: relative; height: 270px; width: 100%; }
+
+    .form-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+
+    .field label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 5px; }
+
+    input, select, textarea {
+      width: 100%;
+      background: var(--bg-input);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-size: 14px;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+
+    input:focus, select:focus, textarea:focus { border-color: var(--primary); }
+
+    button {
+      cursor: pointer;
+      border: none;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 700;
+      padding: 10px 15px;
+      transition: all 0.2s;
+    }
+
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-primary:hover { background: var(--primary-hover); }
+    .btn-success { background: rgba(16, 185, 129, 0.18); color: #6ee7b7; border: 1px solid rgba(16, 185, 129, 0.35); }
+    .btn-danger { background: rgba(239, 68, 68, 0.16); color: #fca5a5; border: 1px solid rgba(239, 68, 68, 0.35); }
+    .btn-ghost { background: var(--bg-card-2); color: var(--text); border: 1px solid var(--border); }
+    .btn-sm { padding: 6px 10px; font-size: 12px; border-radius: 8px; }
+
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { padding: 11px 12px; text-align: right; border-bottom: 1px solid var(--border); white-space: nowrap; }
+    th { background: var(--bg-card-2); color: var(--muted); font-weight: 700; }
+    tr:hover td { background: rgba(255, 255, 255, 0.02); }
+
+    .badge { display: inline-block; padding: 4px 10px; border-radius: 999px; font-size: 11px; font-weight: 700; }
+    .b-delivered { background: rgba(16, 185, 129, 0.16); color: #6ee7b7; }
+    .b-pending { background: rgba(245, 158, 11, 0.16); color: #fcd34d; }
+    .b-returned { background: rgba(239, 68, 68, 0.16); color: #fca5a5; }
+    .b-open { background: rgba(59, 130, 246, 0.18); color: #93c5fd; }
+    .b-closed { background: rgba(16, 185, 129, 0.18); color: #6ee7b7; }
+
+    .low-stock { color: #f87171; font-weight: 800; }
+
+    .toast {
+      position: fixed;
+      bottom: 22px;
+      left: 22px;
+      background: #1e293b;
+      color: #fff;
+      border: 1px solid #334155;
+      padding: 12px 16px;
+      border-radius: 12px;
+      font-size: 13px;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45);
+      z-index: 10000;
+      display: none;
+    }
+
+    .helper-note { font-size: 12px; color: var(--muted); margin-top: 6px; }
+  </style>
+</head>
+<body>
+
+  <div id="lock-screen">
+    <form class="lock-box" id="login-form">
+      <div class="lock-icon">🔒</div>
+      <h2>تسجيل الدخول للنظام</h2>
+      <p>أدخل كلمة المرور للوصول إلى التحليلات والأوردرات والفواتير والمخزن</p>
+      <div class="lock-error" id="lock-error">كلمة المرور غير صحيحة، حاول مرة أخرى.</div>
+      <div class="field" style="margin-bottom: 14px; text-align: right;">
+        <label for="pass-input">كلمة المرور</label>
+        <input type="password" id="pass-input" placeholder="••••••••••••" required autofocus />
+      </div>
+      <button type="submit" class="btn-primary" style="width: 100%; padding: 12px;">دخول</button>
+    </form>
+  </div>
+
+  <div id="app-shell">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-badge">PRO ERP</div>
+        <div>
+          <div class="brand-title">لوحة إدارة المبيعات والمخزون والفواتير</div>
+          <div class="brand-sub">متصل بقاعدة بيانات Supabase المباشرة</div>
+        </div>
+      </div>
+
+      <div class="top-actions">
+        <div class="status-pill">
+          <span class="status-dot"></span>
+          <span id="sync-status">متصل</span>
+        </div>
+        <button class="btn-ghost btn-sm" onclick="refreshAllData()">🔄 تحديث البيانات</button>
+        <button class="btn-danger btn-sm" onclick="lockApp()">قفل الجلسة</button>
+      </div>
+    </header>
+
+    <nav class="tabs">
+      <button class="tab-btn active" data-page="analytics" onclick="switchPage('analytics')">📊 التحليلات الشاملة</button>
+      <button class="tab-btn" data-page="orders" onclick="switchPage('orders')">🛒 الأوردرات</button>
+      <button class="tab-btn" data-page="invoices" onclick="switchPage('invoices')">🧾 الفواتير والتجار</button>
+      <button class="tab-btn" data-page="inventory" onclick="switchPage('inventory')">📦 المخزن</button>
+    </nav>
+
+    <section id="page-analytics" class="page active">
+      <div class="kpi-grid" id="analytics-kpis"></div>
+      <div class="charts-grid">
+        <div class="panel">
+          <div class="panel-header"><div class="panel-title">📈 المبيعات وصافي الربح حسب التاريخ</div></div>
+          <div class="chart-wrap"><canvas id="chart-sales-profit"></canvas></div>
+        </div>
+        <div class="panel">
+          <div class="panel-header"><div class="panel-title">🥧 توزيع حالات الأوردرات</div></div>
+          <div class="chart-wrap"><canvas id="chart-status"></canvas></div>
+        </div>
+        <div class="panel">
+          <div class="panel-header"><div class="panel-title">🏷️ أكثر الـ SKUs تحقيقاً للربح</div></div>
+          <div class="chart-wrap"><canvas id="chart-top-sku"></canvas></div>
+        </div>
+        <div class="panel">
+          <div class="panel-header"><div class="panel-title">🤝 مديونيات الفواتير وحجم الشغل حسب التاجر</div></div>
+          <div class="chart-wrap"><canvas id="chart-merchants"></canvas></div>
+        </div>
+      </div>
+      <div class="panel">
+        <div class="panel-header"><div class="panel-title">📋 ملخص أداء التجار والموردين</div></div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>التاجر</th>
+                <th>عدد الأوردرات</th>
+                <th>إجمالي مبيعات أوردراته</th>
+                <th>صافي ربح أوردراته</th>
+                <th>إجمالي الفواتير</th>
+                <th>المدفوع في الفواتير</th>
+                <th>المتبقي للتاجر</th>
+              </tr>
+            </thead>
+            <tbody id="merchant-summary-body"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section id="page-orders" class="page">
+      <div class="panel">
+        <div class="panel-header"><div class="panel-title">➕ إضافة أوردر جديد</div></div>
+        <form id="order-form">
+          <div class="form-grid">
+            <div class="field">
+              <label for="o-sku">SKU المنتج *</label>
+              <input type="text" id="o-sku" list="sku-datalist" placeholder="مثال: SKU-101" required />
+              <datalist id="sku-datalist"></datalist>
+            </div>
+            <div class="field">
+              <label for="o-merchant">التاجر (المورد)</label>
+              <input type="text" id="o-merchant" placeholder="اسم التاجر" />
+            </div>
+            <div class="field">
+              <label for="o-price">سعر البيع *</label>
+              <input type="number" step="0.01" id="o-price" placeholder="0.00" required />
+            </div>
+            <div class="field">
+              <label for="o-cost">التكلفة *</label>
+              <input type="number" step="0.01" id="o-cost" placeholder="0.00" required />
+            </div>
+            <div class="field">
+              <label for="o-fee">العمولة / الشحن</label>
+              <input type="number" step="0.01" id="o-fee" value="0" />
+            </div>
+            <div class="field">
+              <label for="o-status">الحالة</label>
+              <select id="o-status">
+                <option value="تم التسليم">تم التسليم</option>
+                <option value="قيد التنفيذ">قيد التنفيذ</option>
+                <option value="مرتجع">مرتجع</option>
+              </select>
+            </div>
+          </div>
+          <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px;">
+            <div class="helper-note">* عند إضافة أوردر غير "مرتجع"، يتم خصم قطعة تلقائياً من المخزن إذا كان الـ SKU مسجلاً.</div>
+            <button type="submit" class="btn-primary">حفظ الأوردر</button>
+          </div>
+        </form>
+      </div>
+
+      <div class="panel">
+        <div class="panel-header">
+          <div class="panel-title">🛒 سجل الأوردرات</div>
+          <div style="display:flex; flex-wrap:wrap; gap:8px;">
+            <input type="text" id="order-search" placeholder="بحث بـ SKU أو التاجر..." oninput="renderOrdersTable()" style="width:220px;" />
+            <select id="order-filter-status" onchange="renderOrdersTable()" style="width:160px;">
+              <option value="ALL">كل الحالات</option>
+              <option value="تم التسليم">تم التسليم</option>
+              <option value="قيد التنفيذ">قيد التنفيذ</option>
+              <option value="مرتجع">مرتجع</option>
+            </select>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>التاريخ</th>
+                <th>SKU المنتج</th>
+                <th>التاجر</th>
+                <th>سعر البيع</th>
+                <th>التكلفة</th>
+                <th>العمولة/الشحن</th>
+                <th>صافي الربح</th>
+                <th>الحالة</th>
+                <th>إجراءات</th>
+              </tr>
+            </thead>
+            <tbody id="orders-table-body"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section id="page-invoices" class="page">
+      <div class="kpi-grid" id="invoices-kpis"></div>
+      <div class="panel">
+        <div class="panel-header"><div class="panel-title">🧾 تسجيل فاتورة بضاعة جديدة</div></div>
+        <form id="invoice-form">
+          <div class="form-grid">
+            <div class="field">
+              <label for="inv-no">رقم الفاتورة</label>
+              <input type="text" id="inv-no" placeholder="مثال: INV-502" />
+            </div>
+            <div class="field">
+              <label for="inv-merchant">اسم التاجر *</label>
+              <input type="text" id="inv-merchant" placeholder="اسم التاجر" required />
+            </div>
+            <div class="field">
+              <label for="inv-total">إجمالي الفاتورة *</label>
+              <input type="number" step="0.01" id="inv-total" placeholder="0.00" required />
+            </div>
+            <div class="field">
+              <label for="inv-paid">المدفوع مقدماً</label>
+              <input type="number" step="0.01" id="inv-paid" value="0" />
+            </div>
+            <div class="field" style="grid-column: span 2;">
+              <label for="inv-details">تفاصيل الأصناف / SKUs والكميات</label>
+              <input type="text" id="inv-details" placeholder="مثال: 10 قطع SKU-101 + 5 قطع SKU-204" />
+            </div>
+          </div>
+          <div style="display:flex; justify-content:flex-end;">
+            <button type="submit" class="btn-primary">حفظ الفاتورة</button>
+          </div>
+        </form>
+      </div>
+
+      <div class="panel">
+        <div class="panel-header">
+          <div class="panel-title">📑 سجل الفواتير</div>
+          <select id="invoice-filter-state" onchange="renderInvoicesTable()" style="width:180px;">
+            <option value="ALL">كل الفواتير</option>
+            <option value="OPEN">الفواتير المفتوحة فقط</option>
+            <option value="CLOSED">الفواتير المقفولة فقط</option>
+          </select>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>رقم الفاتورة</th>
+                <th>التاريخ</th>
+                <th>التاجر</th>
+                <th>التفاصيل</th>
+                <th>الإجمالي</th>
+                <th>المدفوع</th>
+                <th>المتبقي</th>
+                <th>الحالة</th>
+                <th>إجراءات</th>
+              </tr>
+            </thead>
+            <tbody id="invoices-table-body"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section id="page-inventory" class="page">
+      <div class="kpi-grid" id="inventory-kpis"></div>
+      <div class="panel">
+        <div class="panel-header"><div class="panel-title">📦 إضافة أو تحديث صنف في المخزن</div></div>
+        <form id="inventory-form">
+          <div class="form-grid">
+            <div class="field">
+              <label for="m-sku">SKU المنتج *</label>
+              <input type="text" id="m-sku" placeholder="مثال: SKU-101" required />
+            </div>
+            <div class="field">
+              <label for="m-name">اسم / وصف المنتج</label>
+              <input type="text" id="m-name" placeholder="اختياري للتوضيح" />
+            </div>
+            <div class="field">
+              <label for="m-merchant">التاجر الأساسي</label>
+              <input type="text" id="m-merchant" placeholder="اسم التاجر" />
+            </div>
+            <div class="field">
+              <label for="m-cost">تكلفة القطعة</label>
+              <input type="number" step="0.01" id="m-cost" value="0" />
+            </div>
+            <div class="field">
+              <label for="m-stock">الكمية في المخزن *</label>
+              <input type="number" step="1" id="m-stock" value="0" required />
+            </div>
+          </div>
+          <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px;">
+            <div class="helper-note">* لو الـ SKU موجود بالفعل، هيتم تحديث بياناته وكميته في المخزن مباشرة.</div>
+            <button type="submit" class="btn-primary">حفظ في المخزن</button>
+          </div>
+        </form>
+      </div>
+
+      <div class="panel">
+        <div class="panel-header">
+          <div class="panel-title">🏭 جرد المخزن الحالي</div>
+          <input type="text" id="inv-search" placeholder="بحث بـ SKU أو اسم المنتج..." oninput="renderInventoryTable()" style="width:230px;" />
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>SKU المنتج</th>
+                <th>اسم المنتج</th>
+                <th>التاجر</th>
+                <th>تكلفة القطعة</th>
+                <th>الكمية المتاحة</th>
+                <th>قيمة المخزون للصنف</th>
+                <th>تعديل سريع للكمية</th>
+                <th>حذف</th>
+              </tr>
+            </thead>
+            <tbody id="inventory-table-body"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    const SUPABASE_URLS = [
+      "https://ifhleudtowgsowspkadb.supabase.co"
+    ];
+    let activeBaseUrl = SUPABASE_URLS[0];
+    const SUPABASE_KEY = "sb_publishable_ACru49DhRZ0gn6QnvnqUhQ_M89SRHF9";
+    const AUTH_EMAIL = "abanoubmaged961@gmail.com";
+    const SESSION_KEY = "erp_sb_session_v2";
+
+    let state = { orders: [], invoices: [], inventory: [] };
+    let charts = {};
+
+    function loadSession() {
+      try { return JSON.parse(localStorage.getItem(SESSION_KEY) || "null"); } catch (e) { return null; }
+    }
+    function saveSession(s) {
+      try { localStorage.setItem(SESSION_KEY, JSON.stringify(s)); } catch (e) {}
+    }
+    function clearSession() {
+      try { localStorage.removeItem(SESSION_KEY); } catch (e) {}
+    }
+    function toStoredSession(d) {
+      return { access_token: d.access_token, refresh_token: d.refresh_token, expires_at: Date.now() + (d.expires_in || 3600) * 1000 };
+    }
+
+    async function authRequest(path, body) {
+      const res = await fetch(`${activeBaseUrl}/auth/v1/${path}`, {
+        method: "POST",
+        headers: { "apikey": SUPABASE_KEY, "Content-Type": "application/json" },
+        body: JSON.stringify(body)
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        const err = new Error(data.error_description || data.msg || data.message || `HTTP ${res.status}`);
+        err.status = res.status;
+        err.code = data.error_code || data.error || "";
+        throw err;
+      }
+      return data;
+    }
+
+    let refreshPromise = null;
+    async function getAccessToken() {
+      let s = loadSession();
+      if (!s) throw new Error("NO_SESSION");
+      if (Date.now() > s.expires_at - 60000) {
+        if (!refreshPromise) {
+          refreshPromise = authRequest("token?grant_type=refresh_token", { refresh_token: s.refresh_token })
+            .then((d) => { const ns = toStoredSession(d); saveSession(ns); return ns; })
+            .finally(() => { refreshPromise = null; });
+        }
+        try { s = await refreshPromise; } catch (e) { clearSession(); throw new Error("NO_SESSION"); }
+      }
+      return s.access_token;
+    }
+
+    function checkAuth() {
+      const unlocked = !!loadSession();
+      document.getElementById("lock-screen").style.display = unlocked ? "none" : "flex";
+      document.getElementById("app-shell").style.display = unlocked ? "block" : "none";
+      if (unlocked) refreshAllData();
+    }
+
+    document.getElementById("login-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const inputVal = document.getElementById("pass-input").value;
+      const errEl = document.getElementById("lock-error");
+      const btn = e.target.querySelector("button[type=submit]");
+      btn.disabled = true;
+      btn.textContent = "جاري الدخول...";
+      try {
+        const d = await authRequest("token?grant_type=password", { email: AUTH_EMAIL, password: inputVal });
+        saveSession(toStoredSession(d));
+        errEl.style.display = "none";
+        document.getElementById("pass-input").value = "";
+        checkAuth();
+      } catch (err) {
+        const msg = String(err.message || "");
+        if (err.code === "email_not_confirmed" || /not confirmed/i.test(msg)) {
+          errEl.textContent = "الحساب غير مؤكد في Supabase.";
+        } else if (err.code === "invalid_credentials" || err.status === 400) {
+          errEl.textContent = "كلمة المرور غير صحيحة، حاول مرة أخرى.";
+        } else {
+          errEl.textContent = "تعذر الاتصال: " + msg;
+        }
+        errEl.style.display = "block";
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "دخول";
+      }
+    });
+
+    async function lockApp() {
+      const s = loadSession();
+      clearSession();
+      checkAuth();
+      if (s) {
+        try {
+          await fetch(`${activeBaseUrl}/auth/v1/logout`, {
+            method: "POST",
+            headers: { "apikey": SUPABASE_KEY, "Authorization": `Bearer ${s.access_token}` }
+          });
+        } catch (e) {}
+      }
+    }
+
+    function showToast(msg, isError = false) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.style.borderColor = isError ? "#ef4444" : "#10b981";
+      el.style.display = "block";
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => { el.style.display = "none"; }, 3200);
+    }
+
+    function fmtNum(n) {
+      return Number(n || 0).toLocaleString("en-US", { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+    }
+
+    function fmtDate(iso) {
+      if (!iso) return "-";
+      return new Date(iso).toLocaleDateString("ar-EG", { year: "numeric", month: "short", day: "numeric" });
+    }
+
+    function escapeHtml(str) {
+      return String(str || "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
+    async function sbRequest(table, method = "GET", body = null, query = "") {
+      let token;
+      try {
+        token = await getAccessToken();
+      } catch (e) {
+        checkAuth();
+        throw new Error("انتهت الجلسة، سجّل الدخول مرة أخرى");
+      }
+      const headers = {
+        "apikey": SUPABASE_KEY,
+        "Authorization": `Bearer ${token}`,
+        "Content-Type": "application/json",
+        "Prefer": "return=representation"
+      };
+
+      const candidateUrls = [activeBaseUrl, ...SUPABASE_URLS.filter((u) => u !== activeBaseUrl)];
+      let lastError = null;
+
+      for (const base of candidateUrls) {
+        try {
+          const url = `${base}/rest/v1/${table}${query}`;
+          const res = await fetch(url, { method, headers, body: body ? JSON.stringify(body) : null });
+          if (res.status === 401) {
+            clearSession();
+            checkAuth();
+            throw new Error("انتهت الجلسة، سجّل الدخول مرة أخرى");
+          }
+          if (!res.ok) {
+            const errText = await res.text();
+            throw new Error(errText || `HTTP ${res.status}`);
+          }
+          activeBaseUrl = base;
+          if (res.status === 204) return null;
+          return res.json();
+        } catch (err) {
+          lastError = err;
+        }
+      }
+      throw lastError || new Error("Failed to fetch");
+    }
+
+    async function refreshAllData() {
+      const statusEl = document.getElementById("sync-status");
+      statusEl.textContent = "جاري المزامنة...";
+      try {
+        const [orders, invoices, inventory] = await Promise.all([
+          sbRequest("orders", "GET", null, "?order=created_at.desc"),
+          sbRequest("invoices", "GET", null, "?order=created_at.desc"),
+          sbRequest("inventory", "GET", null, "?order=sku.asc")
+        ]);
+        state.orders = orders || [];
+        state.invoices = invoices || [];
+        state.inventory = inventory || [];
+        statusEl.textContent = "متصل ومزامن";
+        renderAll();
+      } catch (err) {
+        console.error(err);
+        statusEl.textContent = "خطأ اتصال";
+        showToast("تعذر الاتصال بـ Supabase: " + err.message, true);
+      }
+    }
+
+    function switchPage(pageName) {
+      document.querySelectorAll(".tab-btn").forEach((btn) => {
+        btn.classList.toggle("active", btn.dataset.page === pageName);
+      });
+      document.querySelectorAll(".page").forEach((sec) => {
+        sec.classList.toggle("active", sec.id === `page-${pageName}`);
+      });
+      if (pageName === "analytics") renderAnalytics();
+    }
+
+    function renderAll() {
+      updateSkuDatalist();
+      renderOrdersTable();
+      renderInvoicesTable();
+      renderInventoryTable();
+      renderAnalytics();
+    }
+
+    function updateSkuDatalist() {
+      const dl = document.getElementById("sku-datalist");
+      dl.innerHTML = state.inventory
+        .map((item) => `<option value="${escapeHtml(item.sku)}">${escapeHtml(item.product_name || "")} (متاح: ${item.stock})</option>`)
+        .join("");
+    }
+
+    document.getElementById("order-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const sku = document.getElementById("o-sku").value.trim();
+      const merchant = document.getElementById("o-merchant").value.trim() || "غير محدد";
+      const price = parseFloat(document.getElementById("o-price").value) || 0;
+      const cost = parseFloat(document.getElementById("o-cost").value) || 0;
+      const fee = parseFloat(document.getElementById("o-fee").value) || 0;
+      const status = document.getElementById("o-status").value;
+      const profit = status === "مرتجع" ? 0 : price - cost - fee;
+
+      try {
+        await sbRequest("orders", "POST", { sku, merchant, price, cost, fee, profit, status });
+        if (status !== "مرتجع") {
+          const invItem = state.inventory.find((i) => i.sku.toLowerCase() === sku.toLowerCase());
+          if (invItem) {
+            const nextStock = Math.max(0, Number(invItem.stock || 0) - 1);
+            await sbRequest("inventory", "PATCH", { stock: nextStock }, `?id=eq.${invItem.id}`);
+          }
+        }
+        e.target.reset();
+        document.getElementById("o-fee").value = "0";
+        showToast("تم حفظ الأوردر بنجاح");
+        await refreshAllData();
+      } catch (err) {
+        showToast("خطأ أثناء حفظ الأوردر: " + err.message, true);
+      }
+    });
+
+    function getFilteredOrders() {
+      const q = (document.getElementById("order-search").value || "").trim().toLowerCase();
+      const st = document.getElementById("order-filter-status").value;
+      return state.orders.filter((o) => {
+        const matchSt = st === "ALL" || o.status === st;
+        const matchQ = !q || String(o.sku || "").toLowerCase().includes(q) || String(o.merchant || "").toLowerCase().includes(q);
+        return matchSt && matchQ;
+      });
+    }
+
+    function renderOrdersTable() {
+      const tbody = document.getElementById("orders-table-body");
+      const rows = getFilteredOrders();
+      if (!rows.length) {
+        tbody.innerHTML = `<tr><td colspan="10" style="text-align:center; color:var(--muted);">لا توجد أوردرات مسجلة بعد</td></tr>`;
+        return;
+      }
+      tbody.innerHTML = rows.map((o, idx) => {
+        const badgeClass = o.status === "تم التسليم" ? "b-delivered" : o.status === "مرتجع" ? "b-returned" : "b-pending";
+        const profitClass = Number(o.profit) >= 0 ? "c-green" : "c-red";
+        return `
+          <tr>
+            <td>${idx + 1}</td>
+            <td>${fmtDate(o.created_at)}</td>
+            <td><strong>${escapeHtml(o.sku)}</strong></td>
+            <td>${escapeHtml(o.merchant || "-")}</td>
+            <td>${fmtNum(o.price)}</td>
+            <td>${fmtNum(o.cost)}</td>
+            <td>${fmtNum(o.fee)}</td>
+            <td class="${profitClass}"><strong>${fmtNum(o.profit)}</strong></td>
+            <td><span class="badge ${badgeClass}">${escapeHtml(o.status)}</span></td>
+            <td>
+              <select class="btn-sm" style="width:auto; padding:4px 8px;" onchange="updateOrderStatus(${o.id}, this.value)">
+                <option value="تم التسليم" ${o.status === "تم التسليم" ? "selected" : ""}>تم التسليم</option>
+                <option value="قيد التنفيذ" ${o.status === "قيد التنفيذ" ? "selected" : ""}>قيد التنفيذ</option>
+                <option value="مرتجع" ${o.status === "مرتجع" ? "selected" : ""}>مرتجع</option>
+              </select>
+              <button class="btn-danger btn-sm" onclick="deleteOrder(${o.id})">حذف</button>
+            </td>
+          </tr>
+        `;
+      }).join("");
+    }
+
+    async function updateOrderStatus(id, newStatus) {
+      const order = state.orders.find((o) => o.id === id);
+      if (!order) return;
+      const oldStatus = order.status;
+      const nextProfit = newStatus === "مرتجع" ? 0 : Number(order.price || 0) - Number(order.cost || 0) - Number(order.fee || 0);
+      try {
+        await sbRequest("orders", "PATCH", { status: newStatus, profit: nextProfit }, `?id=eq.${id}`);
+        const invItem = state.inventory.find((i) => i.sku.toLowerCase() === String(order.sku || "").toLowerCase());
+        if (invItem) {
+          if (oldStatus !== "مرتجع" && newStatus === "مرتجع") {
+            await sbRequest("inventory", "PATCH", { stock: Number(invItem.stock || 0) + 1 }, `?id=eq.${invItem.id}`);
+          } else if (oldStatus === "مرتجع" && newStatus !== "مرتجع") {
+            await sbRequest("inventory", "PATCH", { stock: Math.max(0, Number(invItem.stock || 0) - 1) }, `?id=eq.${invItem.id}`);
+          }
+        }
+        showToast("تم تحديث حالة الأوردر");
+        await refreshAllData();
+      } catch (err) {
+        showToast("تعذر تحديث الحالة: " + err.message, true);
+      }
+    }
+
+    async function deleteOrder(id) {
+      if (!confirm("هل أنت متأكد من حذف هذا الأوردر؟")) return;
+      try {
+        await sbRequest("orders", "DELETE", null, `?id=eq.${id}`);
+        showToast("تم حذف الأوردر");
+        await refreshAllData();
+      } catch (err) {
+        showToast("تعذر الحذف: " + err.message, true);
+      }
+    }
+
+    document.getElementById("invoice-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const invoice_no = document.getElementById("inv-no").value.trim() || `INV-${Date.now().toString().slice(-5)}`;
+      const merchant = document.getElementById("inv-merchant").value.trim();
+      const total_amount = parseFloat(document.getElementById("inv-total").value) || 0;
+      const paid_amount = parseFloat(document.getElementById("inv-paid").value) || 0;
+      const details = document.getElementById("inv-details").value.trim();
+
+      try {
+        await sbRequest("invoices", "POST", { invoice_no, merchant, details, total_amount, paid_amount, is_closed: false });
+        e.target.reset();
+        document.getElementById("inv-paid").value = "0";
+        showToast("تم تسجيل الفاتورة بنجاح");
+        await refreshAllData();
+      } catch (err) {
+        showToast("خطأ أثناء حفظ الفاتورة: " + err.message, true);
+      }
+    });
+
+    function renderInvoicesTable() {
+      const filterState = document.getElementById("invoice-filter-state").value;
+      const list = state.invoices.filter((inv) => {
+        if (filterState === "OPEN") return !inv.is_closed;
+        if (filterState === "CLOSED") return !!inv.is_closed;
+        return true;
+      });
+
+      const totalInv = state.invoices.reduce((s, i) => s + Number(i.total_amount || 0), 0);
+      const totalPaid = state.invoices.reduce((s, i) => s + Number(i.paid_amount || 0), 0);
+      const totalDue = state.invoices.filter((i) => !i.is_closed).reduce((s, i) => s + Math.max(0, Number(i.total_amount || 0) - Number(i.paid_amount || 0)), 0);
+      const openCount = state.invoices.filter((i) => !i.is_closed).length;
+
+      document.getElementById("invoices-kpis").innerHTML = `
+        <div class="kpi-card"><div class="kpi-label">إجمالي قيمة الفواتير</div><div class="kpi-value c-blue">${fmtNum(totalInv)}</div><div class="kpi-sub">عدد الفواتير: ${state.invoices.length}</div></div>
+        <div class="kpi-card"><div class="kpi-label">إجمالي المدفوع للتجار</div><div class="kpi-value c-green">${fmtNum(totalPaid)}</div><div class="kpi-sub">مسدد حتى الآن</div></div>
+        <div class="kpi-card"><div class="kpi-label">المتبقي في الفواتير المفتوحة</div><div class="kpi-value c-amber">${fmtNum(totalDue)}</div><div class="kpi-sub">فواتير مفتوحة: ${openCount}</div></div>
+      `;
+
+      const tbody = document.getElementById("invoices-table-body");
+      if (!list.length) {
+        tbody.innerHTML = `<tr><td colspan="9" style="text-align:center; color:var(--muted);">لا توجد فواتير مسجلة</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = list.map((inv) => {
+        const remaining = Math.max(0, Number(inv.total_amount || 0) - Number(inv.paid_amount || 0));
+        const closed = !!inv.is_closed;
+        return `
+          <tr>
+            <td><strong>${escapeHtml(inv.invoice_no || "-")}</strong></td>
+            <td>${fmtDate(inv.created_at)}</td>
+            <td>${escapeHtml(inv.merchant)}</td>
+            <td>${escapeHtml(inv.details || "-")}</td>
+            <td>${fmtNum(inv.total_amount)}</td>
+            <td class="c-green">${fmtNum(inv.paid_amount)}</td>
+            <td class="${remaining > 0 ? "c-amber" : "c-green"}"><strong>${fmtNum(remaining)}</strong></td>
+            <td><span class="badge ${closed ? "b-closed" : "b-open"}">${closed ? "مقفولة" : "مفتوحة"}</span></td>
+            <td>
+              ${!closed
+                ? `<button class="btn-success btn-sm" onclick="closeInvoice(${inv.id}, ${Number(inv.total_amount || 0)})">تقفيل الفاتورة</button>
+                   <button class="btn-danger btn-sm" onclick="deleteInvoice(${inv.id})">حذف</button>`
+                : `<button class="btn-ghost btn-sm" onclick="reopenInvoice(${inv.id})">إعادة فتح</button>`}
+            </td>
+          </tr>
+        `;
+      }).join("");
+    }
+
+    async function closeInvoice(id, totalAmount) {
+      if (!confirm("تقفيل الفاتورة سيعتبرها خالصة ومسددة بالكامل ويقفل تعديلها. هل تريد المتابعة؟")) return;
+      try {
+        await sbRequest("invoices", "PATCH", { is_closed: true, paid_amount: totalAmount }, `?id=eq.${id}`);
+        showToast("تم تقفيل الفاتورة بنجاح");
+        await refreshAllData();
+      } catch (err) {
+        showToast("تعذر تقفيل الفاتورة: " + err.message, true);
+      }
+    }
+
+    async function reopenInvoice(id) {
+      try {
+        await sbRequest("invoices", "PATCH", { is_closed: false }, `?id=eq.${id}`);
+        showToast("تم إعادة فتح الفاتورة");
+        await refreshAllData();
+      } catch (err) {
+        showToast("تعذر إعادة الفتح: " + err.message, true);
+      }
+    }
+
+    async function deleteInvoice(id) {
+      if (!confirm("حذف هذه الفاتورة؟")) return;
+      try {
+        await sbRequest("invoices", "DELETE", null, `?id=eq.${id}`);
+        showToast("تم حذف الفاتورة");
+        await refreshAllData();
+      } catch (err) {
+        showToast("تعذر الحذف: " + err.message, true);
+      }
+    }
+
+    document.getElementById("inventory-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const sku = document.getElementById("m-sku").value.trim();
+      const product_name = document.getElementById("m-name").value.trim();
+      const merchant = document.getElementById("m-merchant").value.trim();
+      const unit_cost = parseFloat(document.getElementById("m-cost").value) || 0;
+      const stock = parseInt(document.getElementById("m-stock").value, 10) || 0;
+
+      try {
+        const existing = state.inventory.find((i) => i.sku.toLowerCase() === sku.toLowerCase());
+        if (existing) {
+          await sbRequest("inventory", "PATCH", { product_name: product_name || existing.product_name, merchant: merchant || existing.merchant, unit_cost, stock }, `?id=eq.${existing.id}`);
+          showToast("تم تحديث بيانات الصنف في المخزن");
+        } else {
+          await sbRequest("inventory", "POST", { sku, product_name, merchant, unit_cost, stock });
+          showToast("تمت إضافة الصنف إلى المخزن");
+        }
+        e.target.reset();
+        document.getElementById("m-cost").value = "0";
+        document.getElementById("m-stock").value = "0";
+        await refreshAllData();
+      } catch (err) {
+        showToast("خطأ أثناء حفظ المخزن: " + err.message, true);
+      }
+    });
+
+    function renderInventoryTable() {
+      const q = (document.getElementById("inv-search").value || "").trim().toLowerCase();
+      const items = state.inventory.filter((i) => !q || String(i.sku || "").toLowerCase().includes(q) || String(i.product_name || "").toLowerCase().includes(q) || String(i.merchant || "").toLowerCase().includes(q));
+      const totalUnits = state.inventory.reduce((s, i) => s + Number(i.stock || 0), 0);
+      const totalStockValue = state.inventory.reduce((s, i) => s + Number(i.stock || 0) * Number(i.unit_cost || 0), 0);
+      const lowStockCount = state.inventory.filter((i) => Number(i.stock || 0) <= 2).length;
+
+      document.getElementById("inventory-kpis").innerHTML = `
+        <div class="kpi-card"><div class="kpi-label">إجمالي قطع البضاعة بالمخزن</div><div class="kpi-value c-blue">${fmtNum(totalUnits)}</div><div class="kpi-sub">عدد الأصناف (SKUs): ${state.inventory.length}</div></div>
+        <div class="kpi-card"><div class="kpi-label">القيمة التقديرية للمخزون</div><div class="kpi-value c-green">${fmtNum(totalStockValue)}</div><div class="kpi-sub">بناءً على تكلفة القطعة</div></div>
+        <div class="kpi-card"><div class="kpi-label">أصناف منخفضة الرصيد (≤ 2)</div><div class="kpi-value ${lowStockCount > 0 ? "c-red" : "c-green"}">${lowStockCount}</div><div class="kpi-sub">تحتاج إعادة توريد</div></div>
+      `;
+
+      const tbody = document.getElementById("inventory-table-body");
+      if (!items.length) {
+        tbody.innerHTML = `<tr><td colspan="8" style="text-align:center; color:var(--muted);">لا توجد أصناف في المخزن</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = items.map((item) => {
+        const stockNum = Number(item.stock || 0);
+        const isLow = stockNum <= 2;
+        return `
+          <tr>
+            <td><strong>${escapeHtml(item.sku)}</strong></td>
+            <td>${escapeHtml(item.product_name || "-")}</td>
+            <td>${escapeHtml(item.merchant || "-")}</td>
+            <td>${fmtNum(item.unit_cost)}</td>
+            <td class="${isLow ? "low-stock" : ""}">${stockNum} ${isLow ? "⚠️" : ""}</td>
+            <td>${fmtNum(stockNum * Number(item.unit_cost || 0))}</td>
+            <td>
+              <button class="btn-ghost btn-sm" onclick="adjustStock(${item.id}, ${stockNum}, -1)">-1</button>
+              <button class="btn-ghost btn-sm" onclick="adjustStock(${item.id}, ${stockNum}, 1)">+1</button>
+            </td>
+            <td><button class="btn-danger btn-sm" onclick="deleteInventoryItem(${item.id})">حذف</button></td>
+          </tr>
+        `;
+      }).join("");
+    }
+
+    async function adjustStock(id, currentStock, delta) {
+      try {
+        await sbRequest("inventory", "PATCH", { stock: Math.max(0, Number(currentStock || 0) + delta) }, `?id=eq.${id}`);
+        await refreshAllData();
+      } catch (err) {
+        showToast("تعذر تعديل الكمية: " + err.message, true);
+      }
+    }
+
+    async function deleteInventoryItem(id) {
+      if (!confirm("حذف هذا الصنف من المخزن؟")) return;
+      try {
+        await sbRequest("inventory", "DELETE", null, `?id=eq.${id}`);
+        showToast("تم حذف الصنف");
+        await refreshAllData();
+      } catch (err) {
+        showToast("تعذر الحذف: " + err.message, true);
+      }
+    }
+
+    function renderAnalytics() {
+      const validOrders = state.orders.filter((o) => o.status !== "مرتجع");
+      const returnedOrders = state.orders.filter((o) => o.status === "مرتجع");
+      const totalSales = validOrders.reduce((s, o) => s + Number(o.price || 0), 0);
+      const netProfit = validOrders.reduce((s, o) => s + Number(o.profit || 0), 0);
+      const totalFees = validOrders.reduce((s, o) => s + Number(o.fee || 0), 0);
+      const returnedValue = returnedOrders.reduce((s, o) => s + Number(o.price || 0), 0);
+      const stockUnits = state.inventory.reduce((s, i) => s + Number(i.stock || 0), 0);
+      const openInvoicesDue = state.invoices.filter((i) => !i.is_closed).reduce((s, i) => s + Math.max(0, Number(i.total_amount || 0) - Number(i.paid_amount || 0)), 0);
+
+      document.getElementById("analytics-kpis").innerHTML = `
+        <div class="kpi-card"><div class="kpi-label">إجمالي المبيعات (غير المرتجع)</div><div class="kpi-value c-blue">${fmtNum(totalSales)}</div><div class="kpi-sub">عدد الأوردرات الناجحة: ${validOrders.length}</div></div>
+        <div class="kpi-card"><div class="kpi-label">صافي الربح</div><div class="kpi-value ${netProfit >= 0 ? "c-green" : "c-red"}">${fmtNum(netProfit)}</div><div class="kpi-sub">بعد التكلفة والعمولات</div></div>
+        <div class="kpi-card"><div class="kpi-label">العمولات والشحن</div><div class="kpi-value c-amber">${fmtNum(totalFees)}</div><div class="kpi-sub">على الأوردرات النشطة</div></div>
+        <div class="kpi-card"><div class="kpi-label">قيمة المرتجعات</div><div class="kpi-value c-red">${fmtNum(returnedValue)}</div><div class="kpi-sub">عدد المرتجعات: ${returnedOrders.length}</div></div>
+        <div class="kpi-card"><div class="kpi-label">رصيد المخزن الحالي</div><div class="kpi-value c-purple">${fmtNum(stockUnits)}</div><div class="kpi-sub">قطعة متاحة في ${state.inventory.length} SKU</div></div>
+        <div class="kpi-card"><div class="kpi-label">مستحقات فواتير مفتوحة</div><div class="kpi-value c-amber">${fmtNum(openInvoicesDue)}</div><div class="kpi-sub">لم يتم تقفيلها بعد</div></div>
+      `;
+
+      renderCharts();
+      renderMerchantSummary();
+    }
+
+    function upsertChart(key, canvasId, config) {
+      if (charts[key]) charts[key].destroy();
+      const ctx = document.getElementById(canvasId).getContext("2d");
+      charts[key] = new Chart(ctx, config);
+    }
+
+    function renderCharts() {
+      const byDate = {};
+      state.orders.filter((o) => o.status !== "مرتجع").forEach((o) => {
+        const day = fmtDate(o.created_at);
+        if (!byDate[day]) byDate[day] = { sales: 0, profit: 0 };
+        byDate[day].sales += Number(o.price || 0);
+        byDate[day].profit += Number(o.profit || 0);
+      });
+      const dateLabels = Object.keys(byDate).reverse();
+      upsertChart("salesProfit", "chart-sales-profit", {
+        type: "line",
+        data: {
+          labels: dateLabels,
+          datasets: [
+            { label: "المبيعات", data: dateLabels.map((d) => byDate[d].sales), borderColor: "#3b82f6", backgroundColor: "rgba(59, 130, 246, 0.15)", tension: 0.35, fill: true },
+            { label: "صافي الربح", data: dateLabels.map((d) => byDate[d].profit), borderColor: "#10b981", backgroundColor: "rgba(16, 185, 129, 0.15)", tension: 0.35, fill: true }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { labels: { color: "#cbd5e1" } } },
+          scales: {
+            x: { ticks: { color: "#94a3b8" }, grid: { color: "#1e293b" } },
+            y: { ticks: { color: "#94a3b8" }, grid: { color: "#1e293b" } }
+          }
+        }
+      });
+
+      const statusCounts = { "تم التسليم": 0, "قيد التنفيذ": 0, "مرتجع": 0 };
+      state.orders.forEach((o) => { statusCounts[o.status] = (statusCounts[o.status] || 0) + 1; });
+      upsertChart("status", "chart-status", {
+        type: "doughnut",
+        data: {
+          labels: Object.keys(statusCounts),
+          datasets: [{ data: Object.values(statusCounts), backgroundColor: ["#10b981", "#f59e0b", "#ef4444"], borderWidth: 0 }]
+        },
+        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { labels: { color: "#cbd5e1" } } } }
+      });
+
+      const bySku = {};
+      state.orders.filter((o) => o.status !== "مرتجع").forEach((o) => {
+        const sku = o.sku || "غير محدد";
+        bySku[sku] = (bySku[sku] || 0) + Number(o.profit || 0);
+      });
+      const topSkus = Object.entries(bySku).sort((a, b) => b[1] - a[1]).slice(0, 7);
+      upsertChart("topSku", "chart-top-sku", {
+        type: "bar",
+        data: {
+          labels: topSkus.map((x) => x[0]),
+          datasets: [{ label: "صافي الربح بالـ SKU", data: topSkus.map((x) => x[1]), backgroundColor: "#8b5cf6", borderRadius: 6 }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { labels: { color: "#cbd5e1" } } },
+          scales: {
+            x: { ticks: { color: "#94a3b8" }, grid: { color: "#1e293b" } },
+            y: { ticks: { color: "#94a3b8" }, grid: { color: "#1e293b" } }
+          }
+        }
+      });
+
+      const dueByMerchant = {};
+      state.invoices.filter((i) => !i.is_closed).forEach((i) => {
+        const m = i.merchant || "غير محدد";
+        const rem = Math.max(0, Number(i.total_amount || 0) - Number(i.paid_amount || 0));
+        dueByMerchant[m] = (dueByMerchant[m] || 0) + rem;
+      });
+      const merchantEntries = Object.entries(dueByMerchant);
+      upsertChart("merchants", "chart-merchants", {
+        type: "bar",
+        data: {
+          labels: merchantEntries.map((x) => x[0]),
+          datasets: [{ label: "المتبقي للتاجر (فواتير مفتوحة)", data: merchantEntries.map((x) => x[1]), backgroundColor: "#f59e0b", borderRadius: 6 }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { labels: { color: "#cbd5e1" } } },
+          scales: {
+            x: { ticks: { color: "#94a3b8" }, grid: { color: "#1e293b" } },
+            y: { ticks: { color: "#94a3b8" }, grid: { color: "#1e293b" } }
+          }
+        }
+      });
+    }
+
+    function renderMerchantSummary() {
+      const map = {};
+      const ensure = (name) => {
+        const key = (name || "غير محدد").trim() || "غير محدد";
+        if (!map[key]) map[key] = { merchant: key, ordersCount: 0, sales: 0, profit: 0, invTotal: 0, invPaid: 0, invDue: 0 };
+        return map[key];
+      };
+
+      state.orders.forEach((o) => {
+        const row = ensure(o.merchant);
+        row.ordersCount += 1;
+        if (o.status !== "مرتجع") {
+          row.sales += Number(o.price || 0);
+          row.profit += Number(o.profit || 0);
+        }
+      });
+
+      state.invoices.forEach((inv) => {
+        const row = ensure(inv.merchant);
+        const tot = Number(inv.total_amount || 0);
+        const paid = Number(inv.paid_amount || 0);
+        row.invTotal += tot;
+        row.invPaid += paid;
+        if (!inv.is_closed) row.invDue += Math.max(0, tot - paid);
+      });
+
+      const list = Object.values(map);
+      const tbody = document.getElementById("merchant-summary-body");
+      if (!list.length) {
+        tbody.innerHTML = `<tr><td colspan="7" style="text-align:center; color:var(--muted);">لا توجد بيانات تجار بعد</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = list.map((r) => `
+        <tr>
+          <td><strong>${escapeHtml(r.merchant)}</strong></td>
+          <td>${r.ordersCount}</td>
+          <td>${fmtNum(r.sales)}</td>
+          <td class="c-green">${fmtNum(r.profit)}</td>
+          <td>${fmtNum(r.invTotal)}</td>
+          <td class="c-blue">${fmtNum(r.invPaid)}</td>
+          <td class="${r.invDue > 0 ? "c-amber" : "c-green"}"><strong>${fmtNum(r.invDue)}</strong></td>
+        </tr>
+      `).join("");
+    }
+
+    checkAuth();
+  </script>
+</body>
+</html>
