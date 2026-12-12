@@ -136,13 +136,14 @@
 
     nav.tabs {
       display: grid;
-      grid-template-columns: repeat(4, 1fr);
+      grid-template-columns: repeat(5, 1fr);
       gap: 10px;
       margin-bottom: 20px;
     }
 
     @media (max-width: 768px) {
       nav.tabs { grid-template-columns: repeat(2, 1fr); }
+      .tab-btn:last-child { grid-column: span 2; }
     }
 
     .tab-btn {
@@ -342,9 +343,16 @@
       <button class="tab-btn" data-page="orders" onclick="switchPage('orders')">🛒 الأوردرات</button>
       <button class="tab-btn" data-page="invoices" onclick="switchPage('invoices')">🧾 الفواتير والتجار</button>
       <button class="tab-btn" data-page="inventory" onclick="switchPage('inventory')">📦 المخزن</button>
+      <button class="tab-btn" data-page="expenses" onclick="switchPage('expenses')">💸 المصاريف</button>
     </nav>
 
     <section id="page-analytics" class="page active">
+      <div class="panel" style="padding:12px 18px;">
+        <div class="panel-header" style="margin-bottom:0;">
+          <div class="panel-title">📅 الفترة</div>
+          <select class="month-select" onchange="setMonth(this.value)" style="width:220px;"></select>
+        </div>
+      </div>
       <div class="kpi-grid" id="analytics-kpis"></div>
       <div class="charts-grid">
         <div class="panel">
@@ -365,7 +373,25 @@
         </div>
       </div>
       <div class="panel">
-        <div class="panel-header"><div class="panel-title">📋 ملخص أداء التجار والموردين</div></div>
+        <div class="panel-header"><div class="panel-title">🗓️ الأداء الشهري</div></div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>الشهر</th>
+                <th>عدد الأوردرات</th>
+                <th>المبيعات</th>
+                <th>ربح الأوردرات</th>
+                <th>المصاريف</th>
+                <th>الصافي بعد المصاريف</th>
+              </tr>
+            </thead>
+            <tbody id="monthly-body"></tbody>
+          </table>
+        </div>
+      </div>
+      <div class="panel">
+        <div class="panel-header"><div class="panel-title">📋 ملخص أداء التجار والموردين (كل الفترات)</div></div>
         <div class="table-wrap">
           <table>
             <thead>
@@ -583,6 +609,66 @@
         </div>
       </div>
     </section>
+
+    <section id="page-expenses" class="page">
+      <div class="panel" style="padding:12px 18px;">
+        <div class="panel-header" style="margin-bottom:0;">
+          <div class="panel-title">📅 الفترة</div>
+          <select class="month-select" onchange="setMonth(this.value)" style="width:220px;"></select>
+        </div>
+      </div>
+      <div class="kpi-grid" id="expenses-kpis"></div>
+      <div class="panel">
+        <div class="panel-header"><div class="panel-title">➕ إضافة مصروف</div></div>
+        <form id="expense-form">
+          <div class="form-grid">
+            <div class="field">
+              <label for="x-date">التاريخ *</label>
+              <input type="date" id="x-date" required />
+            </div>
+            <div class="field">
+              <label for="x-cat">النوع *</label>
+              <select id="x-cat">
+                <option value="مواصلات">مواصلات</option>
+                <option value="بابلز">بابلز</option>
+                <option value="ماتريال">ماتريال</option>
+                <option value="مشتريات متنوعة">مشتريات متنوعة</option>
+                <option value="أخرى">أخرى</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="x-amount">المبلغ *</label>
+              <input type="number" step="0.01" id="x-amount" placeholder="0.00" required />
+            </div>
+            <div class="field" style="grid-column: span 2;">
+              <label for="x-desc">التفاصيل</label>
+              <input type="text" id="x-desc" placeholder="مثال: مواصلات توصيل أوردرات" />
+            </div>
+          </div>
+          <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px;">
+            <div class="helper-note">* لا تسجّل هنا تكلفة البضاعة اللي بتتباع، لأنها محسوبة بالفعل في تكلفة الأوردر.</div>
+            <button type="submit" class="btn-primary">حفظ المصروف</button>
+          </div>
+        </form>
+      </div>
+      <div class="panel">
+        <div class="panel-header"><div class="panel-title">💸 سجل المصاريف</div></div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>التاريخ</th>
+                <th>النوع</th>
+                <th>التفاصيل</th>
+                <th>المبلغ</th>
+                <th>حذف</th>
+              </tr>
+            </thead>
+            <tbody id="expenses-table-body"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
   </div>
 
   <div class="toast" id="toast"></div>
@@ -596,7 +682,9 @@
     const AUTH_EMAIL = "abanoubmaged961@gmail.com";
     const SESSION_KEY = "erp_sb_session_v2";
 
-    let state = { orders: [], invoices: [], inventory: [] };
+    let state = { orders: [], invoices: [], inventory: [], expenses: [] };
+    let selectedMonth = "ALL";
+    let expensesMissing = false;
     let charts = {};
 
     function loadSession() {
@@ -765,14 +853,16 @@
       const statusEl = document.getElementById("sync-status");
       statusEl.textContent = "جاري المزامنة...";
       try {
-        const [orders, invoices, inventory] = await Promise.all([
+        const [orders, invoices, inventory, expenses] = await Promise.all([
           sbRequest("orders", "GET", null, "?order=created_at.desc"),
           sbRequest("invoices", "GET", null, "?order=created_at.desc"),
-          sbRequest("inventory", "GET", null, "?order=sku.asc")
+          sbRequest("inventory", "GET", null, "?order=sku.asc"),
+          sbRequest("expenses", "GET", null, "?order=expense_date.desc,id.desc").then((r) => { expensesMissing = false; return r; }).catch(() => { expensesMissing = true; return []; })
         ]);
         state.orders = orders || [];
         state.invoices = invoices || [];
         state.inventory = inventory || [];
+        state.expenses = expenses || [];
         statusEl.textContent = "متصل ومزامن";
         renderAll();
       } catch (err) {
@@ -790,10 +880,140 @@
         sec.classList.toggle("active", sec.id === `page-${pageName}`);
       });
       if (pageName === "analytics") renderAnalytics();
+      if (pageName === "expenses") renderExpenses();
+    }
+
+    function monthKeyFromIso(iso) {
+      if (!iso) return "";
+      const d = new Date(iso);
+      if (isNaN(d)) return "";
+      return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0");
+    }
+
+    function monthLabel(key) {
+      const [y, m] = key.split("-").map(Number);
+      return new Date(y, m - 1, 1).toLocaleDateString("ar-EG", { year: "numeric", month: "long" });
+    }
+
+    function monthOrders() {
+      return selectedMonth === "ALL" ? state.orders : state.orders.filter((o) => monthKeyFromIso(o.created_at) === selectedMonth);
+    }
+
+    function monthExpenses() {
+      return selectedMonth === "ALL" ? state.expenses : state.expenses.filter((x) => String(x.expense_date || "").slice(0, 7) === selectedMonth);
+    }
+
+    function updateMonthOptions() {
+      const keys = new Set();
+      state.orders.forEach((o) => { const k = monthKeyFromIso(o.created_at); if (k) keys.add(k); });
+      state.expenses.forEach((x) => { const k = String(x.expense_date || "").slice(0, 7); if (k) keys.add(k); });
+      const sorted = Array.from(keys).sort().reverse();
+      if (selectedMonth !== "ALL" && !keys.has(selectedMonth)) selectedMonth = "ALL";
+      const html = `<option value="ALL">كل الشهور</option>` + sorted.map((k) => `<option value="${k}">${escapeHtml(monthLabel(k))}</option>`).join("");
+      document.querySelectorAll(".month-select").forEach((sel) => { sel.innerHTML = html; sel.value = selectedMonth; });
+    }
+
+    function setMonth(v) {
+      selectedMonth = v;
+      document.querySelectorAll(".month-select").forEach((sel) => { sel.value = v; });
+      renderAnalytics();
+      renderExpenses();
+    }
+
+    function todayLocal() {
+      const d = new Date();
+      return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+    }
+
+    document.getElementById("expense-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const expense_date = document.getElementById("x-date").value || todayLocal();
+      const category = document.getElementById("x-cat").value;
+      const amount = parseFloat(document.getElementById("x-amount").value) || 0;
+      const description = document.getElementById("x-desc").value.trim();
+      try {
+        await sbRequest("expenses", "POST", { expense_date, category, description, amount });
+        e.target.reset();
+        document.getElementById("x-date").value = todayLocal();
+        showToast("تم حفظ المصروف");
+        await refreshAllData();
+      } catch (err) {
+        showToast("خطأ أثناء حفظ المصروف: " + err.message, true);
+      }
+    });
+
+    async function deleteExpense(id) {
+      if (!confirm("حذف هذا المصروف؟")) return;
+      try {
+        await sbRequest("expenses", "DELETE", null, `?id=eq.${id}`);
+        showToast("تم حذف المصروف");
+        await refreshAllData();
+      } catch (err) {
+        showToast("تعذر الحذف: " + err.message, true);
+      }
+    }
+
+    function renderExpenses() {
+      const list = monthExpenses();
+      const total = list.reduce((s, x) => s + Number(x.amount || 0), 0);
+      const byCat = {};
+      list.forEach((x) => { byCat[x.category || "أخرى"] = (byCat[x.category || "أخرى"] || 0) + Number(x.amount || 0); });
+      const warn = expensesMissing ? `<div class="kpi-card" style="grid-column: 1 / -1; border-color:#ef4444;"><div class="kpi-label c-red">جدول المصاريف غير موجود في Supabase. شغّل سكريبت إنشاء الجدول أولاً.</div></div>` : "";
+      document.getElementById("expenses-kpis").innerHTML = warn +
+        `<div class="kpi-card"><div class="kpi-label">إجمالي المصاريف</div><div class="kpi-value c-red">${fmtNum(total)}</div><div class="kpi-sub">عدد المصاريف: ${list.length}</div></div>` +
+        Object.entries(byCat).sort((a, b) => b[1] - a[1]).map(([c, v]) => `<div class="kpi-card"><div class="kpi-label">${escapeHtml(c)}</div><div class="kpi-value c-amber">${fmtNum(v)}</div></div>`).join("");
+
+      const tbody = document.getElementById("expenses-table-body");
+      if (!list.length) {
+        tbody.innerHTML = `<tr><td colspan="5" style="text-align:center; color:var(--muted);">لا توجد مصاريف في هذه الفترة</td></tr>`;
+        return;
+      }
+      tbody.innerHTML = list.map((x) => `
+        <tr>
+          <td>${fmtDate(x.expense_date)}</td>
+          <td><span class="badge b-open">${escapeHtml(x.category || "أخرى")}</span></td>
+          <td>${escapeHtml(x.description || "-")}</td>
+          <td class="c-red"><strong>${fmtNum(x.amount)}</strong></td>
+          <td><button class="btn-danger btn-sm" onclick="deleteExpense(${x.id})">حذف</button></td>
+        </tr>
+      `).join("");
+    }
+
+    function renderMonthlyTable() {
+      const map = {};
+      const ensure = (k) => (map[k] = map[k] || { orders: 0, sales: 0, profit: 0, exp: 0 });
+      state.orders.forEach((o) => {
+        const k = monthKeyFromIso(o.created_at); if (!k) return;
+        const r = ensure(k);
+        if (o.status !== "مرتجع") { r.orders += 1; r.sales += Number(o.price || 0); r.profit += Number(o.profit || 0); }
+      });
+      state.expenses.forEach((x) => {
+        const k = String(x.expense_date || "").slice(0, 7); if (!k) return;
+        ensure(k).exp += Number(x.amount || 0);
+      });
+      const keys = Object.keys(map).sort().reverse();
+      const tbody = document.getElementById("monthly-body");
+      if (!keys.length) {
+        tbody.innerHTML = `<tr><td colspan="6" style="text-align:center; color:var(--muted);">لا توجد بيانات بعد</td></tr>`;
+        return;
+      }
+      tbody.innerHTML = keys.map((k) => {
+        const r = map[k]; const net = r.profit - r.exp;
+        return `<tr>
+          <td><strong>${escapeHtml(monthLabel(k))}</strong></td>
+          <td>${r.orders}</td>
+          <td>${fmtNum(r.sales)}</td>
+          <td class="c-green">${fmtNum(r.profit)}</td>
+          <td class="c-red">${fmtNum(r.exp)}</td>
+          <td class="${net >= 0 ? "c-green" : "c-red"}"><strong>${fmtNum(net)}</strong></td>
+        </tr>`;
+      }).join("");
     }
 
     function renderAll() {
+      updateMonthOptions();
       updateSkuDatalist();
+      renderExpenses();
       renderOrdersTable();
       renderInvoicesTable();
       renderInventoryTable();
@@ -1099,8 +1319,10 @@
     }
 
     function renderAnalytics() {
-      const validOrders = state.orders.filter((o) => o.status !== "مرتجع");
-      const returnedOrders = state.orders.filter((o) => o.status === "مرتجع");
+      const mOrders = monthOrders();
+      const totalExpenses = monthExpenses().reduce((s, x) => s + Number(x.amount || 0), 0);
+      const validOrders = mOrders.filter((o) => o.status !== "مرتجع");
+      const returnedOrders = mOrders.filter((o) => o.status === "مرتجع");
       const totalSales = validOrders.reduce((s, o) => s + Number(o.price || 0), 0);
       const netProfit = validOrders.reduce((s, o) => s + Number(o.profit || 0), 0);
       const totalFees = validOrders.reduce((s, o) => s + Number(o.fee || 0), 0);
@@ -1111,6 +1333,8 @@
       document.getElementById("analytics-kpis").innerHTML = `
         <div class="kpi-card"><div class="kpi-label">إجمالي المبيعات (غير المرتجع)</div><div class="kpi-value c-blue">${fmtNum(totalSales)}</div><div class="kpi-sub">عدد الأوردرات الناجحة: ${validOrders.length}</div></div>
         <div class="kpi-card"><div class="kpi-label">صافي الربح</div><div class="kpi-value ${netProfit >= 0 ? "c-green" : "c-red"}">${fmtNum(netProfit)}</div><div class="kpi-sub">بعد التكلفة والعمولات</div></div>
+        <div class="kpi-card"><div class="kpi-label">المصاريف</div><div class="kpi-value c-red">${fmtNum(totalExpenses)}</div><div class="kpi-sub">مواصلات وتغليف وخلافه</div></div>
+        <div class="kpi-card"><div class="kpi-label">الصافي بعد المصاريف</div><div class="kpi-value ${netProfit - totalExpenses >= 0 ? "c-green" : "c-red"}">${fmtNum(netProfit - totalExpenses)}</div><div class="kpi-sub">ربح الأوردرات − المصاريف</div></div>
         <div class="kpi-card"><div class="kpi-label">العمولات والشحن</div><div class="kpi-value c-amber">${fmtNum(totalFees)}</div><div class="kpi-sub">على الأوردرات النشطة</div></div>
         <div class="kpi-card"><div class="kpi-label">قيمة المرتجعات</div><div class="kpi-value c-red">${fmtNum(returnedValue)}</div><div class="kpi-sub">عدد المرتجعات: ${returnedOrders.length}</div></div>
         <div class="kpi-card"><div class="kpi-label">رصيد المخزن الحالي</div><div class="kpi-value c-purple">${fmtNum(stockUnits)}</div><div class="kpi-sub">قطعة متاحة في ${state.inventory.length} SKU</div></div>
@@ -1118,6 +1342,7 @@
       `;
 
       renderCharts();
+      renderMonthlyTable();
       renderMerchantSummary();
     }
 
@@ -1129,7 +1354,7 @@
 
     function renderCharts() {
       const byDate = {};
-      state.orders.filter((o) => o.status !== "مرتجع").forEach((o) => {
+      monthOrders().filter((o) => o.status !== "مرتجع").forEach((o) => {
         const day = fmtDate(o.created_at);
         if (!byDate[day]) byDate[day] = { sales: 0, profit: 0 };
         byDate[day].sales += Number(o.price || 0);
@@ -1157,7 +1382,7 @@
       });
 
       const statusCounts = { "تم التسليم": 0, "قيد التنفيذ": 0, "مرتجع": 0 };
-      state.orders.forEach((o) => { statusCounts[o.status] = (statusCounts[o.status] || 0) + 1; });
+      monthOrders().forEach((o) => { statusCounts[o.status] = (statusCounts[o.status] || 0) + 1; });
       upsertChart("status", "chart-status", {
         type: "doughnut",
         data: {
@@ -1168,7 +1393,7 @@
       });
 
       const bySku = {};
-      state.orders.filter((o) => o.status !== "مرتجع").forEach((o) => {
+      monthOrders().filter((o) => o.status !== "مرتجع").forEach((o) => {
         const sku = o.sku || "غير محدد";
         bySku[sku] = (bySku[sku] || 0) + Number(o.profit || 0);
       });
@@ -1261,6 +1486,7 @@
       `).join("");
     }
 
+    document.getElementById("x-date").value = todayLocal();
     checkAuth();
   </script>
 </body>
